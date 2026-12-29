@@ -10,7 +10,7 @@ Mods en español para [Vintage Story](https://www.vintagestory.at/) 1.22, hechos
 | **Báculo de Viaje** | Piedras de viaje que se despiertan con un engranaje temporal y un báculo para volver a ellas: hasta 5 puntos con nombre y 20 viajes por engranaje. | [1.0.1](descargas/BaculoDeViaje_1.0.1.zip) |
 | **Botín de Tormenta** | Al terminar una tormenta temporal aparece un cofre con premios según los enemigos vencidos y las muertes, con una barra de progreso. | [1.1.0](descargas/BotinTormenta_1.1.0.zip) |
 | **Ritmo de Cultivos** | Los cultivos crecen como si el mes durase 30, 20, 12, 9, 6 o 3 días, sin cambiar la duración real de las estaciones. | [1.0.1](descargas/RitmoCultivos_1.0.1.zip) |
-| **Colmenas en el Mapa** | Marca en el mapa las colmenas silvestres cuando pasas cerca. | [1.0.0](descargas/ColmenasEnMapa_1.0.0.zip) |
+| **Colmenas en el Mapa** | Marca en el mapa las colmenas silvestres cuando pasas cerca. | [1.0.1](descargas/ColmenasEnMapa_1.0.1.zip) |
 | **Cofres y Camas** | Permite usar cofres, vasijas, cajones y camas en las casas protegidas. Romper y colocar sigue prohibido. | [1.0.0](descargas/CofresYCamas_1.0.0.zip) |
 
 ![Edificios de Planos de Finca](imagenes/PlanosDeFinca_edificios.png)
