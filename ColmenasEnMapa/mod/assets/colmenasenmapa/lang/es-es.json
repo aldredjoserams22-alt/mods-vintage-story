@@ -1,0 +1,11 @@
+{
+  "cmd-desc": "Muestra o cambia la distancia a la que se marcan las colmenas",
+  "status": "Las colmenas silvestres se marcan en el mapa a {0} bloques o menos.",
+  "bad-radius": "La distancia debe estar entre {0} y {1} bloques.",
+  "title": "Colmena (altura {0})",
+  "title-log": "Colmena dentro de un tronco (altura {0})",
+  "marked": "{0} marcada en el mapa: a {1} bloques, {2}.",
+  "above": "{0} más arriba que tú",
+  "below": "{0} más abajo que tú",
+  "level": "a tu misma altura"
+}

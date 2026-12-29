@@ -1,0 +1,50 @@
+{
+  "code": "piedra",
+  "class": "BlockPiedraViaje",
+  "entityClassByType": { "*-activa": "PiedraViaje" },
+  "variantgroups": [ { "code": "estado", "states": [ "inactiva", "activa" ] } ],
+  "creativeinventory": { "general": [ "*-inactiva" ], "decorative": [ "*-inactiva" ] },
+  "drawtype": "json",
+  "shape": { "base": "baculoviaje:block/piedra-{estado}" },
+  "textures": {
+    "piedra": { "base": "game:block/stone/polishedrock/andesite-inside" },
+    "oscura": { "base": "game:block/stone/polishedrock/basalt-inside" },
+    "laton": { "base": "game:block/metal/plate/brass" },
+    "temporal": { "base": "game:item/resource/temporalgear" }
+  },
+  "blockmaterial": "Stone",
+  "requiredMiningTier": 0,
+  "replaceable": 160,
+  "resistance": 4,
+  "maxstacksize": 8,
+  "lightAbsorption": 0,
+  "lightHsvByType": { "*-activa": [ 32, 5, 12 ] },
+  "sidesolid": { "all": false },
+  "sideopaque": { "all": false },
+  "sideao": { "all": false },
+  "collisionSelectionBox": { "x1": 0.0625, "y1": 0, "z1": 0.0625, "x2": 0.9375, "y2": 0.875, "z2": 0.9375 },
+  "dropsByType": {
+    "*-activa": [ { "type": "block", "code": "piedra-inactiva" }, { "type": "item", "code": "game:gear-temporal" } ],
+    "*": [ { "type": "block", "code": "piedra-inactiva" } ]
+  },
+  "particlePropertiesByType": {
+    "*-activa": [ {
+      "hsvaColor": [ { "avg": 114, "var": 8 }, { "avg": 180, "var": 20 }, { "avg": 130, "var": 30 }, { "avg": 150, "var": 40 } ],
+      "opacityEvolve": { "transform": "quadratic", "factor": -16 },
+      "gravityEffect": { "avg": -0.01, "var": 0 },
+      "posOffset": [ { "avg": 0, "var": 0.35 }, { "avg": 0.1, "var": 0.2 }, { "avg": 0, "var": 0.35 } ],
+      "velocity": [ { "avg": 0, "var": 0.05 }, { "avg": 0.12, "var": 0.05 }, { "avg": 0, "var": 0.05 } ],
+      "quantity": { "avg": 0.03 },
+      "size": { "avg": 0.25, "var": 0.1 },
+      "lifeLength": { "avg": 1.8 },
+      "vertexFlags": 128,
+      "particleModel": "Quad"
+    } ]
+  },
+  "sounds": { "place": "game:block/ceramicplace", "walk": "game:walk/stone", "break": "game:block/rock-break-pickaxe", "hit": "game:block/rock-hit-pickaxe" },
+  "guiTransform": { "rotation": { "x": -22.6, "y": -135, "z": 0 }, "origin": { "x": 0.5, "y": 0.5, "z": 0.5 }, "scale": 1.15 },
+  "tpHandTransform": { "translation": { "x": -1.23, "y": -0.91, "z": -0.8 }, "rotation": { "x": -2, "y": 25, "z": -78 }, "scale": 0.4 },
+  "heldTpIdleAnimation": "holdbothhandslarge",
+  "heldRightReadyAnimation": "heldblockready",
+  "heldTpUseAnimation": "twohandplaceblock"
+}

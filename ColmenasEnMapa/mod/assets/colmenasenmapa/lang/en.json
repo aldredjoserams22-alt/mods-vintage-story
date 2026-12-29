@@ -1,0 +1,11 @@
+{
+  "cmd-desc": "Shows or changes the distance at which beehives get marked",
+  "status": "Wild beehives are marked on the map within {0} blocks.",
+  "bad-radius": "The distance must be between {0} and {1} blocks.",
+  "title": "Beehive (height {0})",
+  "title-log": "Beehive inside a log (height {0})",
+  "marked": "{0} marked on the map: {1} blocks away, {2}.",
+  "above": "{0} above you",
+  "below": "{0} below you",
+  "level": "at your height"
+}

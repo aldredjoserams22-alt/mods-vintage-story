@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "colmenasenmapa",
+  "name": "Colmenas en el Mapa",
+  "version": "1.0.0",
+  "description": "Marca en el mapa las colmenas silvestres cuando pasas cerca. Compatible con Buzzwords.",
+  "side": "Server",
+  "requiredOnClient": false,
+  "dependencies": { "game": "1.22.0", "survival": "" }
+}

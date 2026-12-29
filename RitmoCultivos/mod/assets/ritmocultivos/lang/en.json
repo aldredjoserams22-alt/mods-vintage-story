@@ -1,0 +1,6 @@
+{
+  "cmd-desc": "Shows or changes the crop growth pace",
+  "status": "Crops grow as in {0} day months (months in this world have {1}).",
+  "status-auto": "Crops grow at the normal pace of the world ({0} day months).",
+  "options": "Options: /cultivos {0}"
+}

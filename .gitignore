@@ -1,0 +1,14 @@
+# Se generan al compilar; van dentro de los .zip de "descargas"
+*.dll
+*.pdb
+# Copias viejas y mods de otros autores: solo en esta PC
+versiones-anteriores/
+Thumbs.db
+desktop.ini
+# Traducciones y textos de mods ajenos: solo para uso personal
+ModsEnEspanol/
+ProspeccionTextos/
+descargas/zModsEnEspanol_*.zip
+descargas/ProspeccionTextos_*.zip
+# Borradores de publicacion
+fichas-moddb/

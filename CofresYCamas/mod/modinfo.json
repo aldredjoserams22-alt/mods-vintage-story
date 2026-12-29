@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "cofresycamas",
+  "name": "Cofres y Camas",
+  "version": "1.0.0",
+  "description": "Permite usar cofres, vasijas, cestas, cajones y camas en las casas protegidas (comerciantes, aldea). Romper y colocar sigue prohibido.",
+  "side": "Universal",
+  "requiredOnClient": false,
+  "dependencies": { "game": "1.22.0", "survival": "" }
+}

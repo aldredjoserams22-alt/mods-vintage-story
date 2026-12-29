@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "ritmocultivos",
+  "name": "Ritmo de Cultivos",
+  "version": "1.0.1",
+  "description": "Los cultivos crecen como si el mes durase 30, 20, 12, 9, 6 o 3 dias, sin cambiar la duracion real de las estaciones.",
+  "side": "Universal",
+  "requiredOnClient": false,
+  "dependencies": { "game": "1.22.0", "survival": "" }
+}

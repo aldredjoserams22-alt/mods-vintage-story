@@ -1,0 +1,11 @@
+{
+  "worldattribute-cropGrowthDaysPerMonth": "Ritmo de los cultivos",
+  "worldattribute-cropGrowthDaysPerMonth-desc": "Los cultivos crecen como si cada mes durase estos días. No cambia la duración real de los meses ni de las estaciones.",
+  "worldconfig-cropGrowthDaysPerMonth-auto": "Igual que el mundo",
+  "worldconfig-cropGrowthDaysPerMonth-30": "Como meses de 30 días",
+  "worldconfig-cropGrowthDaysPerMonth-20": "Como meses de 20 días",
+  "worldconfig-cropGrowthDaysPerMonth-12": "Como meses de 12 días",
+  "worldconfig-cropGrowthDaysPerMonth-9": "Como meses de 9 días",
+  "worldconfig-cropGrowthDaysPerMonth-6": "Como meses de 6 días",
+  "worldconfig-cropGrowthDaysPerMonth-3": "Como meses de 3 días"
+}

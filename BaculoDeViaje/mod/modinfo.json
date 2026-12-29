@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "baculoviaje",
+  "name": "Baculo de Viaje",
+  "version": "1.0.1",
+  "description": "Piedras de viaje que se despiertan con un engranaje temporal y un baculo que te lleva a ellas: hasta 5 puntos con nombre por baculo y 20 viajes por engranaje.",
+  "side": "Universal",
+  "requiredOnClient": true,
+  "dependencies": { "game": "1.22.0", "survival": "" }
+}

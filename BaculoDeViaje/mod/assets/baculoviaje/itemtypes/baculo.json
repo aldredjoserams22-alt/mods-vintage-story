@@ -1,0 +1,36 @@
+{
+  "code": "baculo",
+  "class": "ItemBaculoViaje",
+  "maxstacksize": 1,
+  "storageFlags": 257,
+  "shape": { "base": "baculoviaje:item/baculo" },
+  "creativeinventory": { "general": ["*"], "items": ["*"], "tools": ["*"] },
+  "materialDensity": 900,
+  "lightHsv": [ 32, 5, 4 ],
+  "heldRightTpIdleAnimation": "holdinglanternrighthand",
+  "heldRightReadyAnimation": "holdinglanternrighthand",
+  "heldLeftTpIdleAnimation": "holdinglanternlefthand",
+  "guiTransform": {
+    "rotation": { "x": -16, "y": -2, "z": -134 },
+    "origin": { "x": 0.2, "y": 0.05, "z": 0.5 },
+    "scale": 1.6
+  },
+  "groundTransform": {
+    "translation": { "x": 0, "y": 0.05, "z": 0 },
+    "rotation": { "x": 90, "y": 0, "z": 0 },
+    "origin": { "x": 0.5, "y": 0, "z": 0.5 },
+    "scale": 3
+  },
+  "tpHandTransform": {
+    "translation": { "x": -0.5, "y": 0.02, "z": -0.57 },
+    "rotation": { "x": -90, "y": 180, "z": 0 },
+    "origin": { "x": 0.5, "y": 0, "z": 0.5 },
+    "scale": 0.8
+  },
+  "tpOffHandTransform": {
+    "translation": { "x": -0.5, "y": 0.02, "z": -0.57 },
+    "rotation": { "x": -90, "y": 180, "z": 0 },
+    "origin": { "x": 0.5, "y": 0, "z": 0.5 },
+    "scale": 0.8
+  }
+}

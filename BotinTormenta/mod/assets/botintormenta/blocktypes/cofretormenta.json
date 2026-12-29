@@ -1,0 +1,23 @@
+{
+  "code": "cofretormenta",
+  "entityClass": "BotinTormentaCofre",
+  "behaviors": [ { "name": "Container" } ],
+  "attributes": { "inventoryClassName": "chest", "dialogTitleLangCode": "chestcontents", "quantitySlots": 16, "retrieveOnly": true },
+  "shape": { "base": "game:block/wood/chest/normal" },
+  "textures": {
+    "sides2": { "base": "game:block/wood/trunk/sides" },
+    "lid": { "base": "game:block/wood/trunk/lid" },
+    "accessories": { "base": "game:block/wood/trunk/accessories" }
+  },
+  "blockmaterial": "Wood",
+  "replaceable": 900,
+  "resistance": 1.5,
+  "lightAbsorption": 0,
+  "lightHsv": [ 30, 4, 12 ],
+  "maxStackSize": 1,
+  "drops": [],
+  "sidesolid": { "all": false },
+  "sideopaque": { "all": false },
+  "collisionSelectionBox": { "x1": 0.0625, "y1": 0, "z1": 0.0625, "x2": 0.9375, "y2": 0.875, "z2": 0.9375 },
+  "sounds": { "walk": "game:walk/wood", "break": "game:block/planks", "place": "game:block/planks" }
+}

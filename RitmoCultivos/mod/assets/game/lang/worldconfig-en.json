@@ -1,0 +1,11 @@
+{
+  "worldattribute-cropGrowthDaysPerMonth": "Crop growth pace",
+  "worldattribute-cropGrowthDaysPerMonth-desc": "Crops grow as if each month had this many days. Does not change the real length of months or seasons.",
+  "worldconfig-cropGrowthDaysPerMonth-auto": "Same as world",
+  "worldconfig-cropGrowthDaysPerMonth-30": "Like 30 day months",
+  "worldconfig-cropGrowthDaysPerMonth-20": "Like 20 day months",
+  "worldconfig-cropGrowthDaysPerMonth-12": "Like 12 day months",
+  "worldconfig-cropGrowthDaysPerMonth-9": "Like 9 day months",
+  "worldconfig-cropGrowthDaysPerMonth-6": "Like 6 day months",
+  "worldconfig-cropGrowthDaysPerMonth-3": "Like 3 day months"
+}

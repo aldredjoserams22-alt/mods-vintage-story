@@ -1,0 +1,6 @@
+{
+  "cmd-desc": "Muestra o cambia el ritmo de crecimiento de los cultivos",
+  "status": "Los cultivos crecen como en meses de {0} días (los meses de este mundo tienen {1}).",
+  "status-auto": "Los cultivos crecen al ritmo normal del mundo (meses de {0} días).",
+  "options": "Opciones: /cultivos {0}"
+}

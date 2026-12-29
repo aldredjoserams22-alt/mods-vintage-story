@@ -1,0 +1,21 @@
+[
+  {
+    "ingredientPattern": "_G_,_N_,_P_",
+    "ingredients": {
+      "G": { "type": "item", "code": "game:gear-temporal" },
+      "N": { "type": "item", "code": "game:metalnailsandstrips-*", "quantity": 4 },
+      "P": { "type": "item", "code": "game:plank-*", "quantity": 2 }
+    },
+    "width": 3, "height": 3,
+    "output": { "type": "item", "code": "baculoviaje:baculo" }
+  },
+  {
+    "ingredientPattern": "NSN,_S_,SSS",
+    "ingredients": {
+      "S": { "type": "block", "code": "game:rockpolished-*", "quantity": 1 },
+      "N": { "type": "item", "code": "game:metalnailsandstrips-*", "quantity": 2 }
+    },
+    "width": 3, "height": 3,
+    "output": { "type": "block", "code": "baculoviaje:piedra-inactiva" }
+  }
+]

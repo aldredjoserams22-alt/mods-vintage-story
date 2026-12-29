@@ -1,0 +1,13 @@
+{
+  "playstyles": [],
+  "worldConfigAttributes": [
+    {
+      "category": "worldgen",
+      "code": "cropGrowthDaysPerMonth",
+      "dataType": "dropdown",
+      "values": ["auto", "30", "20", "12", "9", "6", "3"],
+      "names": ["auto", "30", "20", "12", "9", "6", "3"],
+      "default": "9"
+    }
+  ]
+}
