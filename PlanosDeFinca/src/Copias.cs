@@ -141,6 +141,19 @@ namespace PlanosDeFinca
             return null;
         }
 
+        /// <summary>Lo contrario de GiroDe: pone el giro, en radianes, en la entidad o en uno de sus comportamientos.</summary>
+        public static void PonerGiro(object o, float giro)
+        {
+            const BindingFlags f = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (string n in angulos)
+            {
+                PropertyInfo p = o.GetType().GetProperty(n, f);
+                if (p != null && p.CanWrite && p.PropertyType == typeof(float)) { p.SetValue(o, giro); return; }
+                FieldInfo c = o.GetType().GetField(n, f);
+                if (c != null && c.FieldType == typeof(float)) { c.SetValue(o, giro); return; }
+            }
+        }
+
         /// <summary>Primera capa sin nada construido por encima del suelo, contando huecos de hasta tres capas.</summary>
         public static int Techo(IWorldAccessor mundo, IBlockAccessor ba, int x0, int y0, int z0, int x1, int z1)
         {

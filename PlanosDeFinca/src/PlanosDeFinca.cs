@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -264,7 +264,7 @@ namespace PlanosDeFinca
 
         public override void Start(ICoreAPI api)
         {
-            api.Network.RegisterChannel(Canal).RegisterMessageType<ActivoPacket>();
+            api.Network.RegisterChannel(Canal).RegisterMessageType<ActivoPacket>().RegisterMessageType<ConstruirPacket>().RegisterMessageType<ConstruidoPacket>();
         }
 
         public override void AssetsFinalize(ICoreAPI api) { Copia.PrepararGiros(api.World); }
@@ -273,25 +273,94 @@ namespace PlanosDeFinca
         {
             sapi = api;
             api.Network.GetChannel(Canal).SetMessageHandler<ActivoPacket>((jugador, p) => FijarActivo(jugador.PlayerUID, p));
-            api.Event.PlayerDisconnect += j => activos.Remove(j.PlayerUID);
+            api.Network.GetChannel(Canal).SetMessageHandler<ConstruirPacket>((jugador, p) => api.Network.GetChannel(Canal).SendPacket(Construir(jugador, p), jugador));
+            api.Event.PlayerDisconnect += j => { activos.Remove(j.PlayerUID); fotos.Remove(j.PlayerUID); };
             api.Event.DidPlaceBlock += (jugador, anterior, sel, pila) => { if (sel != null) Enderezar(jugador.PlayerUID, sel.Position); };
+        }
+
+        /// <summary>El plano que manda un jugador, o null si no se puede usar.</summary>
+        Marcado Recibir(ActivoPacket p)
+        {
+            Plano propio = null;
+            if (p.Datos != null && p.Datos.Length > 0)
+            {
+                if (p.Datos.Length > MaxEnvio) return null;
+                try { propio = ArchivoPlano.Descomprimir(p.Datos).Plano("propio", c => sapi.World.GetBlock(new AssetLocation(c)) != null, new List<string>()); }
+                catch (Exception e) { sapi.Logger.Warning("[planosdefinca] Plano propio no válido: {0}", e.Message); return null; }
+            }
+            var m = new Marcado(propio) { Plano = p.Plano ?? "", X = p.X, Y = p.Y, Z = p.Z, Giro = p.Giro };
+            return m.Forma() == null ? null : m;
+        }
+
+        /// <summary>Lo que había antes de la última construcción de cada jugador.</summary>
+        readonly Dictionary<string, Foto> fotos = new Dictionary<string, Foto>();
+
+        /// <summary>Construye de una vez lo que pide un jugador en creativo, o deshace lo último que construyó.</summary>
+        public ConstruidoPacket Construir(IServerPlayer jugador, ConstruirPacket p)
+        {
+            string uid = jugador.PlayerUID;
+            System.Func<string, ConstruidoPacket> no = clave => new ConstruidoPacket { Clave = clave, PuedeDeshacer = fotos.ContainsKey(uid) };
+            if (jugador.WorldData.CurrentGameMode != EnumGameMode.Creative) return no("construir-creativo");
+            if (p.Obras == null || p.Obras.Count == 0)
+            {
+                if (!fotos.TryGetValue(uid, out Foto vieja)) return no("deshacer-nada");
+                fotos.Remove(uid);
+                vieja.Restaurar(sapi.World);
+                return new ConstruidoPacket { Clave = "deshecho" };
+            }
+            if (p.Obras.Count > Finca.Sitios.Length) return no("construir-error");
+
+            // Primero se comprueba todo; si algo falla no se toca ningún bloque.
+            IBlockAccessor ba = sapi.World.BlockAccessor;
+            var obras = new List<(Marcado m, List<BlockPos> zona)>();
+            foreach (ActivoPacket o in p.Obras)
+            {
+                Marcado m = o == null ? null : Recibir(o);
+                if (m == null) return no("construir-error");
+                List<BlockPos> zona = Constructor.Zona(m);
+                foreach (BlockPos pos in zona)
+                {
+                    if (pos.Y < 1 || pos.Y >= ba.MapSizeY || ba.GetChunkAtBlockPos(pos) == null) return no("construir-lejos");
+                    if (sapi.World.Claims.TestAccess(jugador, pos, EnumBlockAccessFlags.BuildOrBreak) != EnumWorldAccessResponse.Granted) return no("construir-ajeno");
+                }
+                obras.Add((m, zona));
+            }
+            var estilo = new Estilo();
+            if (p.Madera != null) estilo.Madera = p.Madera;
+            if (p.Tejado != null) estilo.Tejado = p.Tejado;
+            if (p.Pared != null) estilo.Pared = p.Pared;
+            if (p.Roca != null) estilo.Roca = p.Roca;
+
+            var ocupado = new HashSet<BlockPos>(obras.SelectMany(o => o.zona));
+            List<BlockPos> estorbos = obras.SelectMany(o => Constructor.EstorbosAspas(sapi.World, o.m, estilo)).Distinct()
+                .Where(q => !ocupado.Contains(q) && sapi.World.Claims.TestAccess(jugador, q, EnumBlockAccessFlags.BuildOrBreak) == EnumWorldAccessResponse.Granted).ToList();
+
+            var foto = new Foto();
+            var r = new ConstruidoPacket { Clave = "construido", PuedeDeshacer = true };
+            foreach (BlockPos pos in estorbos) { foto.Guardar(ba, pos); r.Quitados++; }
+            foreach (var (m, zona) in obras) foreach (BlockPos pos in zona) { foto.Guardar(ba, pos); if (ba.GetBlock(pos).Id != 0) r.Quitados++; }
+            fotos[uid] = foto;
+            try
+            {
+                Constructor.Vaciar(sapi.World, estorbos);
+                foreach (var (m, zona) in obras) r.Puestos += Constructor.Levantar(sapi.World, m, estilo, zona);
+                foreach (var (m, zona) in obras) if (!Constructor.PonerAspas(sapi.World, m, estilo)) r.AspasCortas = true;
+            }
+            catch (Exception e)
+            {
+                sapi.Logger.Error("[planosdefinca] No se pudo terminar la construcción: {0}", e);
+                r.Clave = "construir-error";
+            }
+            return r;
         }
 
         public void FijarActivo(string uid, ActivoPacket p)
         {
             activos.Remove(uid);
-            Plano propio = null;
-            if (p.Datos != null && p.Datos.Length > 0)
-            {
-                if (p.Datos.Length > MaxEnvio) return;
-                try { propio = ArchivoPlano.Descomprimir(p.Datos).Plano("propio", c => sapi.World.GetBlock(new AssetLocation(c)) != null, new List<string>()); }
-                catch (Exception e) { sapi.Logger.Warning("[planosdefinca] Plano propio no válido: {0}", e.Message); return; }
-            }
-            var m = new Marcado(propio) { Plano = p.Plano ?? "", X = p.X, Y = p.Y, Z = p.Z, Giro = p.Giro };
-            Plano forma = m.Forma();
-            if (forma == null) return;
+            Marcado m = Recibir(p);
+            if (m == null) return;
             var a = new Activo { M = m };
-            foreach (Pieza pieza in forma.Piezas) a.Celdas[m.Pos(pieza)] = pieza.Codigo;
+            foreach (Pieza pieza in m.Forma().Piezas) a.Celdas[m.Pos(pieza)] = pieza.Codigo;
             activos[uid] = a;
         }
 
@@ -317,11 +386,43 @@ namespace PlanosDeFinca
         public Marcado Colocando { get; private set; }
         bool colocandoFinca;
 
+        public bool PuedeDeshacer { get; private set; }
+
+        /// <summary>En creativo se construye de una vez, si el servidor también tiene el mod.</summary>
+        public bool ConstruyeEntero => capi.World.Player.WorldData.CurrentGameMode == EnumGameMode.Creative && capi.Network.GetChannel(Canal).Connected;
+
+        /// <summary>Manda construir las obras; sin ninguna, deshace la última construcción.</summary>
+        public void MandarConstruir(IEnumerable<Marcado> obras)
+        {
+            Estilo e = Datos.Estilo;
+            var p = new ConstruirPacket { Madera = e.Madera, Tejado = e.Tejado, Pared = e.Pared, Roca = e.Roca };
+            foreach (Marcado m in obras)
+            {
+                ActivoPacket a = Paquete(m);
+                if (a == null) { capi.ShowChatMessage(Lang.Get("planosdefinca:construir-grande")); return; }
+                p.Obras.Add(a);
+            }
+            capi.Network.GetChannel(Canal).SendPacket(p);
+        }
+
+        /// <summary>El plano listo para enviar, o null si es demasiado grande.</summary>
+        ActivoPacket Paquete(Marcado m)
+        {
+            byte[] datos = null;
+            if (m.Plano.StartsWith(Biblioteca.Prefijo)) { datos = ArchivoPlano.De(Catalogo.Dame(m.Plano), "").Comprimido(); if (datos.Length > MaxEnvio) return null; }
+            return new ActivoPacket { Plano = datos == null ? m.Plano : "", X = m.X, Y = m.Y, Z = m.Z, Giro = m.Giro, Datos = datos };
+        }
+
         public Marcado Actual => Datos.Activo >= 0 && Datos.Activo < Datos.Marcados.Count ? Datos.Marcados[Datos.Activo] : null;
 
         public override void StartClientSide(ICoreClientAPI api)
         {
             capi = api;
+            api.Network.GetChannel(Canal).SetMessageHandler<ConstruidoPacket>(r =>
+            {
+                PuedeDeshacer = r.PuedeDeshacer;
+                capi.ShowChatMessage(Lang.Get("planosdefinca:" + r.Clave, r.Puestos, r.Quitados) + (r.AspasCortas ? " " + Lang.Get("planosdefinca:aspas-cortas") : ""));
+            });
             api.Input.RegisterHotKey(Tecla, Lang.Get("planosdefinca:tecla"), GlKeys.I, HotkeyType.GUIOrOtherControls);
             api.Input.SetHotKeyHandler(Tecla, _ => { AlternarMenu(); return true; });
             api.Event.LevelFinalize += AlEntrar;
@@ -377,10 +478,7 @@ namespace PlanosDeFinca
             Marcado m = Actual;
             var canal = capi.Network.GetChannel(Canal);
             if (!canal.Connected) return;
-            if (m == null) { canal.SendPacket(new ActivoPacket()); return; }
-            byte[] datos = null;
-            if (m.Plano.StartsWith(Biblioteca.Prefijo)) { datos = ArchivoPlano.De(Catalogo.Dame(m.Plano), "").Comprimido(); if (datos.Length > MaxEnvio) { canal.SendPacket(new ActivoPacket()); return; } }
-            canal.SendPacket(new ActivoPacket { Plano = datos == null ? m.Plano : "", X = m.X, Y = m.Y, Z = m.Z, Giro = m.Giro, Datos = datos });
+            canal.SendPacket((m == null ? null : Paquete(m)) ?? new ActivoPacket());
         }
 
         /// <summary>Tras cualquier cambio en los planos marcados.</summary>
@@ -419,7 +517,7 @@ namespace PlanosDeFinca
             Colocando = new Marcado { Plano = colocandoFinca ? "patio" : id };
             firmaSilueta = "";
             menu.TryClose();
-            capi.ShowChatMessage(Lang.Get(colocandoFinca ? "planosdefinca:colocar-finca" : "planosdefinca:colocar"));
+            capi.ShowChatMessage(Lang.Get((colocandoFinca ? "planosdefinca:colocar-finca" : "planosdefinca:colocar") + (ConstruyeEntero ? "-creativo" : "")));
         }
 
         // ---------- Copiar ----------
@@ -567,7 +665,7 @@ namespace PlanosDeFinca
             string firma = "colocando" + Colocando.Plano + Colocando.Giro;
             if (firma != firmaSilueta) { firmaSilueta = firma; silueta.Rehacer(f, Datos.Estilo, i => true); }
             silueta.Mover(Colocando);
-            panel.Mostrar(Titulo(colocandoFinca ? "finca" : Colocando.Plano) + "\n" + Lang.Get(colocandoFinca ? "planosdefinca:panel-colocar-finca" : "planosdefinca:panel-colocar"));
+            panel.Mostrar(Titulo(colocandoFinca ? "finca" : Colocando.Plano) + "\n" + Lang.Get((colocandoFinca ? "planosdefinca:panel-colocar-finca" : "planosdefinca:panel-colocar") + (ConstruyeEntero ? "-creativo" : "")));
         }
 
         public List<Marcado> ConstruirFinca(int x0, int z0)
@@ -619,6 +717,13 @@ namespace PlanosDeFinca
             {
                 e.Handled = true;
                 if (Colocando.Y == 0) return;
+                if (ConstruyeEntero)
+                {
+                    var patio = Finca.Sitios.First(s => s.id == "patio");
+                    MandarConstruir(colocandoFinca ? ConstruirFinca(Colocando.X - patio.x, Colocando.Z - patio.z) : new List<Marcado> { Colocando });
+                    Cancelar();
+                    return;
+                }
                 if (colocandoFinca)
                 {
                     var patio = Finca.Sitios.First(s => s.id == "patio");
@@ -806,7 +911,11 @@ namespace PlanosDeFinca
                 MeshData una = Malla(p.Codigo.EndsWith("water-still-7") ? "glass-blue" : estilo.Codigo(p.Codigo));
                 if (una == null) continue;
                 una = una.Clone();
-                if (p.Giro != 0) una.Rotate(centro, 0, p.Giro * GameMath.DEG2RAD, 0);
+                int giro = p.Giro;
+                // Un cofre copiado guarda su giro completo; la malla del bloque ya trae el suyo y se descuenta.
+                Block cofre = p.PorGiro ? capi.World.GetBlock(new AssetLocation(p.Codigo)) : null;
+                if (cofre?.EntityClass == "GenericTypedContainer") giro -= (int)cofre.Shape.rotateY;
+                if (giro != 0) una.Rotate(centro, 0, giro * GameMath.DEG2RAD, 0);
                 una.Scale(centro, 0.94f, 0.94f, 0.94f);
                 una.Translate(p.X, p.Y, p.Z);
                 if (total == null) total = una; else total.AddMeshData(una);
@@ -996,11 +1105,12 @@ namespace PlanosDeFinca
                 }
             }
             c.AddRichtext(t.ToString(), letra, caja(250, 80, 450, 300));
-            if (u?.Plano != null) c.AddSmallButton(T("boton-colocar"), () => { sistema.EmpezarAColocar(u.Id); return true; }, caja(250, 400, 220, 28), EnumButtonStyle.Normal);
+            if (u?.Plano != null) c.AddSmallButton(T(sistema.ConstruyeEntero ? "boton-construir" : "boton-colocar"), () => { sistema.EmpezarAColocar(u.Id); return true; }, caja(250, 400, 220, 28), EnumButtonStyle.Normal);
             if (u != null) c.AddSmallButton(T(porQuitar == 0 ? "boton-seguro" : "boton-quitar"), () => Luego(() => { if (porQuitar == 0) { porQuitar = -1; sistema.QuitarPropio(u); } else porQuitar = 0; }), caja(480, 400, 130, 28), EnumButtonStyle.Small);
             c.AddSmallButton(T("boton-copiar"), () => { sistema.EmpezarACopiar(); return true; }, caja(0, 444, 270, 30), EnumButtonStyle.Normal);
             c.AddSmallButton(T("boton-carpeta"), () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sistema.Carpeta) { UseShellExecute = true }); } catch (Exception) { capi.ShowChatMessage(sistema.Carpeta); } return true; }, caja(280, 444, 200, 30), EnumButtonStyle.Small);
             c.AddSmallButton(T("boton-actualizar"), () => Luego(() => sistema.LeerPropios(false)), caja(490, 444, 210, 30), EnumButtonStyle.Small);
+            if (sistema.ConstruyeEntero && sistema.PuedeDeshacer) BotonDeshacer(c, caja(0, 484, 270, 30));
         }
 
         static string Corto(string s) { return s.Length > 24 ? s.Substring(0, 23) + "…" : s; }
@@ -1034,6 +1144,11 @@ namespace PlanosDeFinca
             c.AddSmallButton(T("boton-cancelar"), () => Luego(() => { sistema.CancelarCopia(); pestana = "mios"; }), caja(570, 388, 130, 30), EnumButtonStyle.Small);
         }
 
+        void BotonDeshacer(GuiComposer c, ElementBounds donde)
+        {
+            if (sistema.ConstruyeEntero && sistema.PuedeDeshacer) c.AddSmallButton(T("boton-deshacer"), () => { sistema.MandarConstruir(new Marcado[0]); return TryClose(); }, donde, EnumButtonStyle.Small);
+        }
+
         void PaginaPlanos(GuiComposer c, System.Func<double, double, double, double, ElementBounds> caja)
         {
             double y = 78;
@@ -1049,7 +1164,8 @@ namespace PlanosDeFinca
             else { Plano p = Catalogo.Dame(elegido); t.Append(T("medidas", p.Ancho, p.Fondo, p.Alto, p.Piezas.Count(q => !q.Parte))); }
             t.Append("<br><br>").Append(T("desc-" + elegido));
             c.AddRichtext(t.ToString(), CairoFont.WhiteSmallText(), caja(250, 80, 450, 330));
-            c.AddSmallButton(T("boton-colocar"), () => { sistema.EmpezarAColocar(elegido); return true; }, caja(250, 428, 220, 30), EnumButtonStyle.Normal);
+            c.AddSmallButton(T(sistema.ConstruyeEntero ? "boton-construir" : "boton-colocar"), () => { sistema.EmpezarAColocar(elegido); return true; }, caja(250, 428, 220, 30), EnumButtonStyle.Normal);
+            BotonDeshacer(c, caja(480, 428, 220, 30));
         }
 
         void PaginaObras(GuiComposer c, System.Func<double, double, double, double, ElementBounds> caja, double ancho)

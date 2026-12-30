@@ -1,0 +1,18 @@
+{
+  "item-cinturon": "Cinturón de herramientas",
+  "itemdesc-cinturon": "Póntelo en el panel del cinturón, junto al inventario. Lleva 4 herramientas, un arma cuerpo a cuerpo y una a distancia sin ocupar tu inventario.",
+  "titulo": "Cinturón",
+  "puesto": "Puesto",
+  "herramientas": "Herramientas",
+  "armas": "Cuerpo a cuerpo / distancia",
+  "flechas": "Carcaj",
+  "tecla-cambiar": "Cinturón: sacar o guardar (mantener para elegir)",
+  "repuesto": "Lanzas de repuesto",
+  "tecla-siguiente": "Cinturón: siguiente herramienta",
+  "tecla-panel": "Cinturón: abrir panel",
+  "vacio": "Vacío",
+  "guardar": "Guardar: {0}",
+  "sincinturon": "Primero ponte un cinturón de herramientas (en el inventario, panel Cinturón).",
+  "nada": "Ese espacio está vacío. Ten en la mano algo que quepa ahí para guardarlo.",
+  "ayuda": "Rueda o 1-6 para elegir, suelta para usar"
+}
