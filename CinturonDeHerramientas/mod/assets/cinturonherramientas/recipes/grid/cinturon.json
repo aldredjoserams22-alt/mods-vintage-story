@@ -1,0 +1,8 @@
+[
+  { ingredientPattern: "TLT,LKL", width: 3, height: 2,
+    ingredients: { "L": { type: "item", code: "game:leather-normal-plain" }, "T": { type: "item", code: "game:flaxtwine" }, "K": { type: "item", code: "game:knife-*", isTool: true } },
+    output: { type: "item", code: "cinturonherramientas:cinturon" } },
+  { ingredientPattern: "TLT,LKL", width: 3, height: 2,
+    ingredients: { "L": { type: "item", code: "game:hide-pelt-small" }, "T": { type: "item", code: "game:cattailtops" }, "K": { type: "item", code: "game:knife-*", isTool: true } },
+    output: { type: "item", code: "cinturonherramientas:cinturon" } }
+]

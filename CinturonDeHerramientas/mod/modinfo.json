@@ -1,0 +1,12 @@
+{
+  "type": "code",
+  "modid": "cinturonherramientas",
+  "name": "Cinturón de Herramientas",
+  "version": "1.1.1",
+  "side": "Universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
+  "authors": ["Creado con Claude"],
+  "description": "Un cinturón con espacio propio para 4 herramientas, un arma cuerpo a cuerpo, una a distancia y un carcaj. Se cambian con Tabulador o la tecla V y se ven en la cintura y la espalda.",
+  "dependencies": { "game": "1.22.0", "survival": "" }
+}

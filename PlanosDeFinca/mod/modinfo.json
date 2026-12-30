@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "planosdefinca",
   "name": "Planos de Finca",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "side": "Universal",
   "requiredOnClient": true,
   "requiredOnServer": false,
   "authors": ["Creado con Claude"],
-  "description": "Planos rústicos para construir tu finca pieza por pieza: silueta guía, capas y lista de materiales. Copia construcciones y llévalas a otros mundos. Tecla I.",
+  "description": "Planos rústicos para construir tu finca pieza por pieza: silueta guía, capas y lista de materiales. En creativo los construye enteros. Copia construcciones y llévalas a otros mundos. Tecla I.",
   "dependencies": { "game": "1.22.0", "survival": "" }
 }

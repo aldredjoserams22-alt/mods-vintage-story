@@ -1,0 +1,18 @@
+{
+  "item-cinturon": "Tool belt",
+  "itemdesc-cinturon": "Put it on in the belt panel, next to your inventory. Carries 4 tools, a melee weapon and a ranged weapon without using inventory space.",
+  "titulo": "Belt",
+  "puesto": "Worn",
+  "herramientas": "Tools",
+  "armas": "Melee / ranged",
+  "flechas": "Quiver",
+  "tecla-cambiar": "Belt: draw or stow (hold to choose)",
+  "repuesto": "Spare spears",
+  "tecla-siguiente": "Belt: next tool",
+  "tecla-panel": "Belt: open panel",
+  "vacio": "Empty",
+  "guardar": "Stow: {0}",
+  "sincinturon": "Put on a tool belt first (inventory, Belt panel).",
+  "nada": "That slot is empty. Hold something that fits there to stow it.",
+  "ayuda": "Wheel or 1-6 to choose, release to use"
+}

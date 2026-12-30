@@ -48,12 +48,17 @@ namespace BotinTormenta
         public List<LootLevel> Levels;
         // Cantidad de objetos según las muertes: 0, 1, 2, 3 o más.
         public double[] DeathMultipliers;
+        // Cantidad de objetos según la tormenta: ligera, media, fuerte. Se multiplica por la de las muertes.
+        public double[] StormMultipliers;
+
+        public static double[] DefaultStormMultipliers => new[] { 1, 1.25, 1.5 };
 
         public static BotinConfig CreateDefault()
         {
             return new BotinConfig
             {
                 DeathMultipliers = new[] { 1.25, 1, 0.75, 0.5 },
+                StormMultipliers = DefaultStormMultipliers,
                 EnemyPrefixes = new[] { "drifter-", "shiver-", "bowtorn-" },
                 PointsByVariant = new Dictionary<string, int>
                 {
@@ -91,19 +96,34 @@ namespace BotinTormenta
         public bool IsValid()
         {
             return EnemyPrefixes != null && PointsByVariant != null && Levels != null && Levels.Count > 0 && Levels.All(l => l?.Loot != null)
-                && DeathMultipliers != null && DeathMultipliers.Length > 0 && DeathMultipliers.All(m => m > 0);
+                && DeathMultipliers != null && DeathMultipliers.Length > 0 && DeathMultipliers.All(m => m > 0)
+                && StormMultipliers != null && StormMultipliers.Length > 0 && StormMultipliers.All(m => m > 0);
         }
+    }
+
+    /// <summary>Un objeto guardado entre partidas. Los atributos van aparte solo si los tiene.</summary>
+    public class SavedStack
+    {
+        public string Type;
+        public string Code;
+        public int Amount;
+        public byte[] Attributes;
     }
 
     public class StormState
     {
         public bool Active;
+        // Fuerza de la tormenta: 0 ligera, 1 media, 2 fuerte.
+        public int Strength;
         public Dictionary<string, int> Points = new Dictionary<string, int>();
         public Dictionary<string, int> Kills = new Dictionary<string, int>();
         public Dictionary<string, int> Deaths = new Dictionary<string, int>();
-        // Cofres por entregar: jugador -> nivel, y las muertes de esa tormenta.
+        // Cofres por entregar: jugador -> nivel, y las muertes y la fuerza de esa tormenta.
         public Dictionary<string, int> Pending = new Dictionary<string, int>();
         public Dictionary<string, int> PendingDeaths = new Dictionary<string, int>();
+        public Dictionary<string, int> PendingStrength = new Dictionary<string, int>();
+        // Botín de los monstruos que mató cada jugador. Se queda aquí hasta que reciba su cofre.
+        public Dictionary<string, List<SavedStack>> Collected = new Dictionary<string, List<SavedStack>>();
     }
 
     /// <summary>Lo que el servidor cuenta a cada jugador para dibujar su barra.</summary>
@@ -116,8 +136,12 @@ namespace BotinTormenta
         [ProtoMember(4)] public int Deaths;
         [ProtoMember(5)] public int LootPercent;
         [ProtoMember(6)] public int[] Thresholds;
+        [ProtoMember(7)] public int Strength;
+        [ProtoMember(8)] public int StormPercent;
+        // Momento del calendario en que termina; 0 si no hay que mostrarlo.
+        [ProtoMember(9)] public double EndTotalDays;
 
-        public string Key => $"{Active}/{Points}/{Kills}/{Deaths}";
+        public string Key => $"{Active}/{Points}/{Kills}/{Deaths}/{Strength}/{EndTotalDays:0.0000}";
     }
 
     public class BotinTormentaSystem : ModSystem
@@ -179,14 +203,20 @@ namespace BotinTormenta
                 .BeginSubCommand("prueba")
                     .WithDescription(Lang.Get("botintormenta:cmd-test-desc"))
                     .RequiresPrivilege(Privilege.controlserver)
-                    .WithArgs(parsers.Int("nivel"), parsers.OptionalInt("muertes"))
+                    .WithArgs(parsers.Int("nivel"), parsers.OptionalInt("muertes"), parsers.OptionalInt("fuerza"))
                     .HandleWith(CmdTest)
                 .EndSubCommand()
                 .BeginSubCommand("barra")
                     .WithDescription(Lang.Get("botintormenta:cmd-preview-desc"))
                     .RequiresPrivilege(Privilege.controlserver)
-                    .WithArgs(parsers.Int("puntos"), parsers.OptionalInt("muertes"))
+                    .WithArgs(parsers.Int("puntos"), parsers.OptionalInt("muertes"), parsers.OptionalInt("fuerza"))
                     .HandleWith(CmdPreview)
+                .EndSubCommand()
+                .BeginSubCommand("tormenta")
+                    .WithDescription(Lang.Get("botintormenta:cmd-storm-desc"))
+                    .RequiresPrivilege(Privilege.controlserver)
+                    .WithArgs(parsers.IntRange("fuerza", 1, 3))
+                    .HandleWith(CmdStorm)
                 .EndSubCommand();
         }
 
@@ -198,6 +228,13 @@ namespace BotinTormenta
                 if (Config == null)
                 {
                     Config = BotinConfig.CreateDefault();
+                    sapi.StoreModConfig(Config, ConfigFile);
+                }
+                else if (Config.StormMultipliers == null)
+                {
+                    // Archivo de una versión anterior: se le agrega solo la opción que falta.
+                    Config.StormMultipliers = BotinConfig.DefaultStormMultipliers;
+                    if (!Config.IsValid()) throw new Exception("faltan datos");
                     sapi.StoreModConfig(Config, ConfigFile);
                 }
                 else if (!Config.IsValid()) throw new Exception("faltan datos");
@@ -256,6 +293,8 @@ namespace BotinTormenta
 
             if (active)
             {
+                // El juego guarda aquí la fuerza de la tormenta en curso y no la cambia hasta que termina.
+                State.Strength = (int)storm.nextStormStrength;
                 // Quien está conectado durante la tormenta participa, aunque no pelee.
                 foreach (IServerPlayer player in PlayersInWorld()) 
                 {
@@ -273,6 +312,7 @@ namespace BotinTormenta
                     if (State.Pending.TryGetValue(entry.Key, out int old) && old > level) continue;
                     State.Pending[entry.Key] = level;
                     State.PendingDeaths[entry.Key] = DeathsOf(entry.Key);
+                    State.PendingStrength[entry.Key] = State.Strength;
                 }
                 foreach (IServerPlayer player in PlayersInWorld()) SyncBar(player);
             }
@@ -300,22 +340,30 @@ namespace BotinTormenta
             return Config.DeathMultipliers[GameMath.Clamp(deaths, 0, Config.DeathMultipliers.Length - 1)];
         }
 
+        public double StormMultiplier(int strength)
+        {
+            return Config.StormMultipliers[GameMath.Clamp(strength, 0, Config.StormMultipliers.Length - 1)];
+        }
+
+        static int ToPercent(double multiplier) => (int)Math.Round(multiplier * 100, MidpointRounding.AwayFromZero);
+
         void SyncBar(IServerPlayer player)
         {
             State.Points.TryGetValue(player.PlayerUID, out int points);
             State.Kills.TryGetValue(player.PlayerUID, out int kills);
-            ProgressPacket packet = MakePacket(State.Active, points, kills, DeathsOf(player.PlayerUID));
+            ProgressPacket packet = MakePacket(State.Active, points, kills, DeathsOf(player.PlayerUID), State.Strength, State.Active ? storms?.StormData?.stormActiveTotalDays ?? 0 : 0);
             if (lastSent.TryGetValue(player.PlayerUID, out string key) && key == packet.Key) return;
             lastSent[player.PlayerUID] = packet.Key;
             SendProgress(player, packet);
         }
 
-        ProgressPacket MakePacket(bool active, int points, int kills, int deaths)
+        ProgressPacket MakePacket(bool active, int points, int kills, int deaths, int strength, double end)
         {
             return new ProgressPacket
             {
                 Active = active, Points = points, Kills = kills, Deaths = deaths,
-                LootPercent = (int)Math.Round(LootMultiplier(deaths) * 100),
+                LootPercent = ToPercent(LootMultiplier(deaths) * StormMultiplier(strength)),
+                Strength = strength, StormPercent = ToPercent(StormMultiplier(strength)), EndTotalDays = end,
                 Thresholds = Config.Levels.Select(l => l.MinPoints).ToArray()
             };
         }
@@ -333,6 +381,14 @@ namespace BotinTormenta
             int points = PointsFor(entity.Code.Path);
             if (points <= 0) return;
 
+            // El juego termina de preparar el cuerpo después de este aviso, así que se espera un instante.
+            sapi.Event.RegisterCallback(_ =>
+            {
+                // Otros mods intervienen al vaciar un cuerpo; si alguno falla, el botín se queda en el cuerpo.
+                try { CollectLoot(entity, killer); }
+                catch (Exception e) { Mod.Logger.Warning("No se pudo recoger el botín de {0}: {1}", entity.Code, e.Message); }
+            }, 50);
+
             string uid = killer.PlayerUID;
             State.Points.TryGetValue(uid, out int before);
             State.Kills.TryGetValue(uid, out int kills);
@@ -342,6 +398,61 @@ namespace BotinTormenta
 
             int level = LevelFor(before + points);
             if (level > LevelFor(before)) Tell(killer.Player as IServerPlayer, "botintormenta:level-up", LevelName(killer.Player, level), level, Config.Levels.Count - 1);
+        }
+
+        /// <summary>
+        /// Vacía el cuerpo como si el jugador lo hubiera abierto con el cuchillo: el sorteo lo hace el juego,
+        /// con sus probabilidades y los bonos del jugador. Lo que salga espera al cofre.
+        /// </summary>
+        void CollectLoot(Entity entity, EntityPlayer killer)
+        {
+            var body = entity.GetBehavior<EntityBehaviorHarvestable>();
+            if (body == null || body.IsHarvested || body.DropsGenerated || killer.Player == null) return;
+
+            body.SetHarvested(killer.Player, 1);
+            foreach (ItemSlot slot in body.Inventory)
+            {
+                if (slot.Empty) continue;
+                Store(killer.PlayerUID, slot.Itemstack);
+                slot.Itemstack = null;
+                slot.MarkDirty();
+            }
+            // Ya no hay nada que recoger: el cuerpo desaparece igual que al vaciarlo a mano.
+            sapi.Event.RegisterCallback(_ => entity.GetBehavior<EntityBehaviorDeadDecay>()?.DecayNow(), 2500);
+        }
+
+        void Store(string uid, ItemStack stack)
+        {
+            if (!State.Collected.TryGetValue(uid, out List<SavedStack> list)) State.Collected[uid] = list = new List<SavedStack>();
+            byte[] attributes = stack.Attributes is TreeAttribute tree && tree.Count > 0 ? tree.ToBytes() : null;
+            string type = stack.Class == EnumItemClass.Block ? "block" : "item", code = stack.Collectible.Code.ToString();
+            SavedStack same = attributes == null ? list.Find(s => s.Type == type && s.Code == code && s.Attributes == null) : null;
+            if (same != null) same.Amount += stack.StackSize;
+            else list.Add(new SavedStack { Type = type, Code = code, Amount = stack.StackSize, Attributes = attributes });
+        }
+
+        List<ItemStack> CollectedStacks(string uid)
+        {
+            var result = new List<ItemStack>();
+            if (!State.Collected.TryGetValue(uid, out List<SavedStack> list)) return result;
+            foreach (SavedStack saved in list)
+            {
+                CollectibleObject obj = Resolve(new LootEntry { Type = saved.Type, Code = saved.Code });
+                if (obj == null) continue;
+                for (int left = saved.Amount; left > 0; left -= Math.Max(1, obj.MaxStackSize))
+                {
+                    var stack = new ItemStack(obj, Math.Min(left, Math.Max(1, obj.MaxStackSize)));
+                    if (saved.Attributes != null) stack.Attributes = TreeAttribute.CreateFromBytes(saved.Attributes);
+                    result.Add(stack);
+                }
+            }
+            return result;
+        }
+
+        static string ListOf(string lang, List<ItemStack> stacks)
+        {
+            return string.Join(", ", stacks.GroupBy(s => Lang.GetMatchingL(lang, s.Collectible.Code.Domain + ":" + s.Class.Name() + "-" + s.Collectible.Code.Path))
+                .Select(g => g.Sum(s => s.StackSize) + " " + g.Key));
         }
 
         public int PointsFor(string path)
@@ -366,8 +477,11 @@ namespace BotinTormenta
                 if (!State.Pending.TryGetValue(uid, out int level) || !player.Entity.Alive) continue;
 
                 State.PendingDeaths.TryGetValue(uid, out int deaths);
-                double multiplier = LootMultiplier(deaths);
-                if (!PlaceChest(player, level, multiplier))
+                State.PendingStrength.TryGetValue(uid, out int strength);
+                double multiplier = LootMultiplier(deaths) * StormMultiplier(strength);
+                List<ItemStack> collected = CollectedStacks(uid);
+                string collectedText = ListOf(player.LanguageCode ?? "en", collected);
+                if (!PlaceChest(player, level, multiplier, collected))
                 {
                     if (warnedNoSpace.Add(uid)) Tell(player, "botintormenta:no-space");
                     continue;
@@ -375,14 +489,18 @@ namespace BotinTormenta
 
                 State.Pending.Remove(uid);
                 State.PendingDeaths.Remove(uid);
+                State.PendingStrength.Remove(uid);
+                State.Collected.Remove(uid);
                 warnedNoSpace.Remove(uid);
                 State.Kills.TryGetValue(uid, out int kills);
                 Tell(player, kills > 0 ? "botintormenta:reward-fight" : "botintormenta:reward-hide", LevelName(player, level), level, Config.Levels.Count - 1, kills);
-                Tell(player, deaths == 0 ? "botintormenta:reward-nodeath" : "botintormenta:reward-deaths", (int)Math.Round(multiplier * 100), deaths);
+                Tell(player, "botintormenta:storm-" + GameMath.Clamp(strength, 0, 2), ToPercent(StormMultiplier(strength)));
+                Tell(player, deaths == 0 ? "botintormenta:reward-nodeath" : "botintormenta:reward-deaths", ToPercent(multiplier), deaths);
+                if (collected.Count > 0) Tell(player, "botintormenta:reward-collected", collectedText);
             }
         }
 
-        public bool PlaceChest(IServerPlayer player, int level, double multiplier)
+        public bool PlaceChest(IServerPlayer player, int level, double multiplier, List<ItemStack> extra = null)
         {
             Block chest = sapi.World.GetBlock(new AssetLocation("botintormenta:cofretormenta"));
             BlockPos pos = chest == null ? null : FindSpot(player);
@@ -396,16 +514,36 @@ namespace BotinTormenta
                 return false;
             }
 
-            int slot = 0;
-            foreach (ItemStack stack in RollLoot(level, multiplier))
+            foreach (ItemStack stack in RollLoot(level, multiplier).Concat(extra ?? new List<ItemStack>()))
             {
-                if (slot >= be.Inventory.Count) break;
-                be.Inventory[slot].Itemstack = stack;
-                be.Inventory[slot++].MarkDirty();
+                if (!AddToChest(be.Inventory, stack)) sapi.World.SpawnItemEntity(stack, pos.ToVec3d().Add(0.5, 1.1, 0.5));
             }
             be.MarkDirty(true);
             sapi.World.PlaySoundAt(new AssetLocation("game:sounds/effect/translocate-breakdimension"), pos.X + 0.5, pos.Y + 0.5, pos.Z + 0.5, null, true, 24, 0.6f);
             return true;
+        }
+
+        /// <summary>Junta con lo que ya haya y usa casillas libres. Devuelve falso si algo no cupo; ese resto queda en stack.</summary>
+        bool AddToChest(InventoryBase inventory, ItemStack stack)
+        {
+            foreach (ItemSlot slot in inventory)
+            {
+                if (slot.Empty || !slot.Itemstack.Equals(sapi.World, stack, GlobalConstants.IgnoredStackAttributes)) continue;
+                int moved = Math.Min(stack.StackSize, slot.Itemstack.Collectible.MaxStackSize - slot.StackSize);
+                if (moved <= 0) continue;
+                slot.Itemstack.StackSize += moved;
+                stack.StackSize -= moved;
+                slot.MarkDirty();
+                if (stack.StackSize == 0) return true;
+            }
+            foreach (ItemSlot slot in inventory)
+            {
+                if (!slot.Empty) continue;
+                slot.Itemstack = stack;
+                slot.MarkDirty();
+                return true;
+            }
+            return false;
         }
 
         /// <summary>El multiplicador cambia las cantidades; en los objetos únicos solo baja su probabilidad.</summary>
@@ -512,15 +650,38 @@ namespace BotinTormenta
             var player = args.Caller.Player as IServerPlayer;
             int deaths = args.Parsers[1].IsMissing ? 0 : Math.Max(0, (int)args[1]);
             lastSent.Remove(player.PlayerUID);
-            SendProgress(player, MakePacket(false, Math.Max(0, (int)args[0]), 0, deaths));
+            SendProgress(player, MakePacket(false, Math.Max(0, (int)args[0]), 0, deaths, StrengthArg(args), sapi.World.Calendar.TotalDays + 0.1));
             return TextCommandResult.Success(Lang.GetL(player.LanguageCode ?? "en", "botintormenta:preview-ok"));
+        }
+
+        /// <summary>Inicia ya una tormenta real del juego con la fuerza pedida: 1 ligera, 2 media, 3 fuerte.</summary>
+        TextCommandResult CmdStorm(TextCommandCallingArgs args)
+        {
+            string lang = (args.Caller.Player as IServerPlayer)?.LanguageCode ?? "en";
+            TemporalStormRunTimeData storm = storms?.StormData;
+            if (storm == null || sapi.World.Config.GetString("temporalStorms") == "off")
+                return TextCommandResult.Error(Lang.GetL(lang, "botintormenta:storm-off"));
+            if (storm.nowStormActive) return TextCommandResult.Error(Lang.GetL(lang, "botintormenta:storm-running"));
+
+            int strength = GameMath.Clamp((int)args[0], 1, 3) - 1;
+            storm.nextStormStrength = (EnumTempStormStrength)strength;
+            // De este número depende cuánto dura.
+            storm.nextStormStrDouble = strength;
+            storm.nextStormTotalDays = sapi.World.Calendar.TotalDays;
+            return TextCommandResult.Success(Lang.GetL(lang, "botintormenta:storm-start-" + strength));
+        }
+
+        // En los comandos de prueba: 1 ligera, 2 media, 3 fuerte.
+        static int StrengthArg(TextCommandCallingArgs args)
+        {
+            return args.Parsers[2].IsMissing ? 0 : GameMath.Clamp((int)args[2] - 1, 0, 2);
         }
 
         TextCommandResult CmdTest(TextCommandCallingArgs args)
         {
             var player = args.Caller.Player as IServerPlayer;
             int level = GameMath.Clamp((int)args[0], 0, Config.Levels.Count - 1);
-            bool ok = PlaceChest(player, level, LootMultiplier(args.Parsers[1].IsMissing ? 0 : (int)args[1]));
+            bool ok = PlaceChest(player, level, LootMultiplier(args.Parsers[1].IsMissing ? 0 : (int)args[1]) * StormMultiplier(StrengthArg(args)));
             return ok
                 ? TextCommandResult.Success(Lang.GetL(player.LanguageCode ?? "en", "botintormenta:test-ok", level))
                 : TextCommandResult.Error(Lang.GetL(player.LanguageCode ?? "en", "botintormenta:no-space"));
@@ -535,13 +696,14 @@ namespace BotinTormenta
     {
         public class Position { public int X = 12; public int Y = 12; }
 
-        public const int Width = 340, Height = 72;
+        public const int Width = 340, Height = 92;
         const string ConfigFile = "botintormenta-barra.json";
         const long LingerMs = 12000;
 
         ProgressPacket data;
         Position position;
         long hideAt;
+        string timer;
 
         public HudStormLoot(ICoreClientAPI capi) : base(capi)
         {
@@ -550,7 +712,12 @@ namespace BotinTormenta
             capi.Event.RegisterGameTickListener(_ =>
             {
                 if (hideAt > 0 && capi.ElapsedMilliseconds > hideAt) { hideAt = 0; TryClose(); }
-            }, 500);
+                if (data == null || !IsOpened() || SingleComposer == null) return;
+                string now = TimeLeft();
+                if (now == timer) return;
+                timer = now;
+                SingleComposer.GetCustomDraw("bar").Redraw();
+            }, 250);
         }
 
         public override string ToggleKeyCombinationCode => null;
@@ -559,10 +726,25 @@ namespace BotinTormenta
         public void OnProgress(ProgressPacket packet)
         {
             data = packet;
+            timer = TimeLeft();
             hideAt = packet.Active ? 0 : capi.ElapsedMilliseconds + LingerMs;
             if (SingleComposer == null) Compose();
             else SingleComposer.GetCustomDraw("bar").Redraw();
             if (!IsOpened()) TryOpen();
+        }
+
+        string TimeLeft()
+        {
+            IGameCalendar calendar = capi.World.Calendar;
+            return calendar == null ? null : FormatTimeLeft(data.EndTotalDays - calendar.TotalDays, calendar.HoursPerDay, calendar.SpeedOfTime * calendar.CalendarSpeedMul);
+        }
+
+        /// <summary>Días del juego que faltan, en minutos y segundos reales. Nulo si no hay nada que contar.</summary>
+        public static string FormatTimeLeft(double days, double hoursPerDay, double gameSecondsPerSecond)
+        {
+            if (days <= 0 || gameSecondsPerSecond <= 0) return null;
+            int seconds = (int)Math.Ceiling(days * hoursPerDay * 3600 / gameSecondsPerSecond - 0.001);
+            return $"{seconds / 60}:{seconds % 60:00}";
         }
 
         public void MoveTo(int x, int y)
@@ -581,7 +763,7 @@ namespace BotinTormenta
             SingleComposer?.Dispose();
             SingleComposer = capi.Gui.CreateCompo("botintormentabarra", dialog)
                 .BeginChildElements(dialog.FlatCopy().WithAlignment(EnumDialogArea.None).WithFixedAlignmentOffset(0, 0))
-                .AddDynamicCustomDraw(bar, (ctx, surface, bounds) => { if (data != null) Draw(ctx, data, RuntimeEnv.GUIScale, key => Lang.Get("botintormenta:" + key), (key, args) => Lang.Get("botintormenta:" + key, args)); }, "bar")
+                .AddDynamicCustomDraw(bar, (ctx, surface, bounds) => { if (data != null) Draw(ctx, data, RuntimeEnv.GUIScale, key => Lang.Get("botintormenta:" + key), (key, args) => Lang.Get("botintormenta:" + key, args), timer); }, "bar")
                 .EndChildElements()
                 .Compose();
         }
@@ -601,7 +783,7 @@ namespace BotinTormenta
             return to <= from ? (p.Points >= to ? 1 : 0) : GameMath.Clamp((p.Points - from) / (double)(to - from), 0, 1);
         }
 
-        public static void Draw(Context ctx, ProgressPacket p, double scale, System.Func<string, string> text, System.Func<string, object[], string> format)
+        public static void Draw(Context ctx, ProgressPacket p, double scale, System.Func<string, string> text, System.Func<string, object[], string> format, string timer = null)
         {
             if (p.Thresholds == null || p.Thresholds.Length == 0) return;
             int count = p.Thresholds.Length, level = LevelFor(p);
@@ -643,6 +825,12 @@ namespace BotinTormenta
             string next = max ? text("bar-max") : format("bar-next", new object[] { p.Thresholds[level + 1] - p.Points, text("level-" + Math.Min(level + 1, 5)) });
             Write(ctx, next, 10, 61, 13, false, 0.90, 0.88, 0.82);
             Write(ctx, format("bar-kills", new object[] { p.Kills }), Width - 10, 61, 13, true, 0.90, 0.88, 0.82);
+
+            // La fuerza de la tormenta, más cálida cuanto más peligrosa.
+            int strength = GameMath.Clamp(p.Strength, 0, 2);
+            Write(ctx, format("storm-" + strength, new object[] { p.StormPercent }), 10, 81, 13, false,
+                strength == 0 ? 0.62 : 0.97, strength == 0 ? 0.80 : strength == 1 ? 0.76 : 0.50, strength == 0 ? 0.86 : strength == 1 ? 0.38 : 0.36);
+            if (timer != null) Write(ctx, format("bar-time", new object[] { timer }), Width - 10, 81, 13, true, 0.90, 0.88, 0.82);
             ctx.Restore();
         }
 

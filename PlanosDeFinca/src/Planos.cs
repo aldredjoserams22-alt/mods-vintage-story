@@ -40,7 +40,11 @@ namespace PlanosDeFinca
         {
             var r = new Plano { Id = Id, Ancho = Fondo, Fondo = Ancho, Alto = Alto };
             foreach (Pieza a in Piezas)
-                r.Piezas.Add(new Pieza { X = Fondo - 1 - a.Z, Y = a.Y, Z = a.X, Codigo = a.PorGiro ? a.Codigo : GirarCodigo(a.Codigo), Parte = a.Parte, PorGiro = a.PorGiro, Giro = (a.Giro + 270) % 360 });
+            {
+                string codigo = a.PorGiro ? a.Codigo : GirarCodigo(a.Codigo);
+                // Si el código ya cambia de lado, el dibujo sale girado; girarlo otra vez lo dejaría mal.
+                r.Piezas.Add(new Pieza { X = Fondo - 1 - a.Z, Y = a.Y, Z = a.X, Codigo = codigo, Parte = a.Parte, PorGiro = a.PorGiro, Giro = codigo == a.Codigo ? (a.Giro + 270) % 360 : a.Giro });
+            }
             return r;
         }
 
